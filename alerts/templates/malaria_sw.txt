@@ -1,0 +1,3 @@
+Onyo la Wingu Dalili: Hatari YA JUU ya malaria Kilifi.
+Alama: {risk_score}/100. Mlipuko unatarajiwa ndani ya siku {forecast_window}.
+Pendekezo: Angalia dawa za AL, arifu wafanyakazi.

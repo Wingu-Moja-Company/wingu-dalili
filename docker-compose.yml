@@ -1,0 +1,89 @@
+services:
+  db:
+    image: postgis/postgis:15-3.3
+    environment:
+      POSTGRES_DB: kiliclinic
+      POSTGRES_USER: kiliclinic
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+    # Port NOT exposed externally — services connect via internal Docker network only
+    expose:
+      - "5432"
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kiliclinic"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    ports:
+      - "127.0.0.1:8000:8000"    # bind to localhost only — Nginx proxies externally
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://kiliclinic:${DB_PASSWORD}@db:5432/kiliclinic
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+    volumes:
+      - ./api:/app
+      - ./models/saved:/app/models/saved
+    restart: unless-stopped
+
+  scheduler:
+    build: ./ingestion
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://kiliclinic:${DB_PASSWORD}@db:5432/kiliclinic
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+    volumes:
+      - ./ingestion:/app/ingestion
+      - ./processing:/app/processing
+      - ./models:/app/models
+    restart: unless-stopped
+
+  superset:
+    image: apache/superset:3.1.0
+    ports:
+      - "127.0.0.1:8088:8088"    # localhost only — Nginx proxies externally
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?SUPERSET_SECRET_KEY must be set in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+    volumes:
+      - superset_home:/app/superset_home
+      - ./dashboard/superset_config.py:/app/pythonpath/superset_config.py
+    restart: unless-stopped
+
+  chw-app:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host"
+    ports:
+      - "127.0.0.1:5173:5173"    # localhost only in dev
+    networks:
+      - internal
+    volumes:
+      - ./chw-app:/app
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  superset_home:

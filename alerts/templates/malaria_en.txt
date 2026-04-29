@@ -1,0 +1,4 @@
+Wingu Dalili: HIGH malaria risk for Kilifi.
+Score: {risk_score}/100. Surge predicted in next {forecast_window} days.
+Recommend: Check AL stock, brief clinical staff.
+Dashboard: https://dashboard.kiliclinic.ke
